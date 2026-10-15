@@ -29,9 +29,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^1.6.3",
     "@scalar/hono-api-reference": "^0.12.24",
-    "hono": "^4.13.22",
+    "@standard-community/standard-openapi": "^0.2.12",
+    "hono": "^5.0.0",
     "kysely": "^0.29.9",
     "kysely-ctl": "^0.22.0",
     "pg": "^8.23.1",
