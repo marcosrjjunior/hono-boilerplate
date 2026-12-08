@@ -1,10 +1,13 @@
-import { toOpenAPISchema } from '@standard-community/standard-openapi'
-
-type Schema = Parameters<typeof toOpenAPISchema>[0]
-
-type JSONSchema = Awaited<ReturnType<typeof toOpenAPISchema>>['schema']
-
 type IO = 'input' | 'output'
+
+type JSONSchema = Record<string, unknown>
+
+// Standard JSON Schema (https://standardschema.dev), implemented by zod v4.2+
+type Schema = {
+  '~standard': {
+    jsonSchema: Record<IO, (options: { target: string }) => JSONSchema>
+  }
+}
 
 type Validations = Partial<
   Record<
@@ -15,8 +18,6 @@ type Validations = Partial<
 
 type Route = { method: string; path: string; handler: unknown }
 
-type Converted = Record<IO, Map<Schema, JSONSchema>>
-
 const parameterIn = {
   param: 'path',
   query: 'query',
@@ -24,28 +25,27 @@ const parameterIn = {
   cookie: 'cookie',
 } as const
 
-const requestTargets = [
-  'param',
-  'query',
-  'header',
-  'cookie',
-  'form',
-  'json',
-] as const
-
 const isSchema = (value: unknown): value is Schema =>
-  typeof value === 'object' && value !== null && '~standard' in value
+  typeof value === 'object' &&
+  value !== null &&
+  '~standard' in value &&
+  'jsonSchema' in (value as { '~standard': object })['~standard']
 
-const toParameters = (
-  target: keyof typeof parameterIn,
-  schema: unknown,
-  converted: Converted,
-) => {
+// OpenAPI 3.1+ uses JSON Schema draft 2020-12
+const toJSONSchema = (schema: Schema, io: IO) => {
+  const { $schema: _, ...jsonSchema } = schema['~standard'].jsonSchema[io]({
+    target: 'draft-2020-12',
+  })
+
+  return jsonSchema
+}
+
+const toParameters = (target: keyof typeof parameterIn, schema: unknown) => {
   if (!isSchema(schema)) {
     return []
   }
 
-  const { properties = {}, required = [] } = converted.input.get(schema) as {
+  const { properties = {}, required = [] } = toJSONSchema(schema, 'input') as {
     properties?: Record<string, unknown>
     required?: string[]
   }
@@ -58,10 +58,15 @@ const toParameters = (
   }))
 }
 
-const toOperation = (
-  { param, query, header, cookie, form, json, response }: Validations,
-  converted: Converted,
-) => {
+const toOperation = ({
+  param,
+  query,
+  header,
+  cookie,
+  form,
+  json,
+  response,
+}: Validations) => {
   const body = json ?? form
   const hasRequest = [param, query, header, cookie, form, json].some(
     v => v !== undefined,
@@ -71,7 +76,7 @@ const toOperation = (
       ? {
           description: 'OK',
           content: {
-            'application/json': { schema: converted.output.get(response) },
+            'application/json': { schema: toJSONSchema(response, 'output') },
           },
         }
       : { description: 'OK' },
@@ -87,10 +92,10 @@ const toOperation = (
 
   return {
     parameters: [
-      ...toParameters('param', param, converted),
-      ...toParameters('query', query, converted),
-      ...toParameters('header', header, converted),
-      ...toParameters('cookie', cookie, converted),
+      ...toParameters('param', param),
+      ...toParameters('query', query),
+      ...toParameters('header', header),
+      ...toParameters('cookie', cookie),
     ],
     ...(isSchema(body) && {
       requestBody: {
@@ -98,7 +103,7 @@ const toOperation = (
         content: {
           [form !== undefined && json === undefined
             ? 'multipart/form-data'
-            : 'application/json']: { schema: converted.input.get(body) },
+            : 'application/json']: { schema: toJSONSchema(body, 'input') },
         },
       },
     }),
@@ -106,57 +111,25 @@ const toOperation = (
   }
 }
 
-export const createOpenAPIDocument = async (
+export const createOpenAPIDocument = (
   app: { routes: Route[] },
   info: { title: string; version: string },
 ) => {
-  const routes = app.routes.flatMap(route => {
+  const paths: Record<string, Record<string, unknown>> = {}
+
+  for (const route of app.routes) {
     const validations = (route.handler as { validations?: Validations })
       .validations
 
-    return validations
-      ? [
-          {
-            method: route.method.toLowerCase(),
-            path: route.path.replace(/:(\w+)/g, '{$1}'),
-            validations,
-          },
-        ]
-      : []
-  })
-
-  const components: { schemas: Record<string, unknown> } = { schemas: {} }
-  const converted: Converted = { input: new Map(), output: new Map() }
-
-  const convert = async (schema: Schema, io: IO) => {
-    const result = await toOpenAPISchema(schema, { options: { io } })
-
-    Object.assign(components.schemas, result.components?.schemas)
-    converted[io].set(schema, result.schema)
-  }
-
-  const conversions: Promise<void>[] = []
-
-  for (const { validations } of routes) {
-    for (const target of requestTargets) {
-      if (isSchema(validations[target])) {
-        conversions.push(convert(validations[target], 'input'))
-      }
+    if (!validations) {
+      continue
     }
 
-    if (isSchema(validations.response)) {
-      conversions.push(convert(validations.response, 'output'))
-    }
-  }
+    const path = route.path.replace(/:(\w+)/g, '{$1}')
 
-  await Promise.all(conversions)
-
-  const paths: Record<string, Record<string, unknown>> = {}
-
-  for (const { method, path, validations } of routes) {
     paths[path] = {
       ...paths[path],
-      [method]: toOperation(validations, converted),
+      [route.method.toLowerCase()]: toOperation(validations),
     }
   }
 
@@ -164,6 +137,5 @@ export const createOpenAPIDocument = async (
     openapi: '3.2.0',
     info,
     paths,
-    ...(Object.keys(components.schemas).length > 0 && { components }),
   }
 }

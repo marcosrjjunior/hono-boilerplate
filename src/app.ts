@@ -42,11 +42,10 @@ const openAPIInfo = {
   version,
 }
 
-let openAPIDocument:
-  Awaited<ReturnType<typeof createOpenAPIDocument>> | undefined
+let openAPIDocument: ReturnType<typeof createOpenAPIDocument> | undefined
 
-app.get('/doc', async c => {
-  openAPIDocument ??= await createOpenAPIDocument(app, openAPIInfo)
+app.get('/doc', c => {
+  openAPIDocument ??= createOpenAPIDocument(app, openAPIInfo)
 
   return c.json(openAPIDocument)
 })

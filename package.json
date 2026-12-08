@@ -1,13 +1,13 @@
 {
   "name": "hono-boilerplate",
   "description": "boilerplate to run a js server using bun or node",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "author": "Marcos <hello@marcosrjjunior.com>",
   "scripts": {
     "bun:build": "bun build src/bun.ts --compile --minify --target bun --outfile api",
-    "bun:dev": "bun run src/bun.ts",
+    "bun:dev": "bun run --hot src/bun.ts",
     "bun:start": "./api",
-    "dev": "bun run src/bun.ts",
+    "dev": "bun run --hot src/bun.ts",
     "node:dev": "bunx tsx --env-file=.env src/node.ts",
     "node:build": "tsc -p .",
     "node:start": "node ./dist/src/node.js",
@@ -30,7 +30,6 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@scalar/hono-api-reference": "^0.12.24",
-    "@standard-community/standard-openapi": "^0.2.12",
     "hono": "^5.0.0",
     "kysely": "^0.29.9",
     "kysely-ctl": "^0.22.0",
