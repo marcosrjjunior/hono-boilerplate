@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@scalar/hono-api-reference": "^0.12.24",
+    "@scalar/hono-api-reference": "^0.12.30",
     "hono": "^5.0.0",
     "kysely": "^0.29.9",
     "kysely-ctl": "^0.22.0",
@@ -40,8 +40,8 @@
     "@types/bun": "^1.4.5",
     "@types/pg": "^8.23.1",
     "kysely-codegen": "^0.20.0",
-    "oxlint": "^1.95.0",
-    "oxlint-tsgolint": "^7.0.2008",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   }
 }
