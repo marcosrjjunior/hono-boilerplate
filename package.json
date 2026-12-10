@@ -30,7 +30,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@scalar/hono-api-reference": "^0.12.30",
-    "hono": "^5.0.0",
+    "hono": "^5.0.1",
     "kysely": "^0.29.9",
     "kysely-ctl": "^0.22.0",
     "pg": "^8.23.1",
